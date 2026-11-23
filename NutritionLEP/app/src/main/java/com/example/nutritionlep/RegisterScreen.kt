@@ -316,3 +316,8 @@ private fun CheckboxRow(
         )
     }
 }
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun RegisterPreview() {
+    RegisterScreen()
+}

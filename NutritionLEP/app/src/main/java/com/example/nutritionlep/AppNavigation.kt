@@ -1,6 +1,8 @@
 package com.example.nutritionlep
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -10,12 +12,15 @@ object Routes {
     const val LANGUAGE = "language"
     const val WELCOME  = "welcome"
     const val LOGIN    = "login"
+    const val DEMO = "demo"
     const val REGISTER = "register"
 }
 
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
+
+    var language by rememberSaveable { mutableStateOf("English") }
 
     NavHost(
         navController = navController,
@@ -33,7 +38,7 @@ fun AppNavigation() {
 
         composable(Routes.LANGUAGE) {
             LanguageSelectionScreen(
-                onLanguageSelected = { navController.navigate(Routes.WELCOME) }
+                onLanguageSelected = { language = it; navController.navigate(Routes.WELCOME) }
             )
         }
         composable(Routes.WELCOME) {
@@ -42,8 +47,15 @@ fun AppNavigation() {
                 onLoginClick    = { navController.navigate(Routes.LOGIN) }
             )
         }
+        composable(Routes.DEMO) {
+            LepDemo(language) { navController.popBackStack() }
+        }
         composable(Routes.LOGIN) {
-            LoginScreen()
+            LoginScreen(onLoginClick = {
+                navController.navigate(Routes.DEMO) {
+                    popUpTo(Routes.LOGIN) { inclusive = true }
+                }
+            })
         }
         composable(Routes.REGISTER) {
             RegisterScreen()

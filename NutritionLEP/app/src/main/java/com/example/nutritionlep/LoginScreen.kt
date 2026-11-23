@@ -26,7 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.width
 
 @Composable
-fun LoginScreen() {
+fun LoginScreen(onLoginClick: () -> Unit) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -132,7 +132,7 @@ fun LoginScreen() {
             Spacer(modifier = Modifier.height(24.dp))
 
             Button(
-                onClick = { /* TODO: handle login */ },
+                onClick = onLoginClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -211,4 +211,9 @@ fun SocialButton(
             )
         }
     }
+}
+@androidx.compose.ui.tooling.preview.Preview(showBackground = true)
+@Composable
+private fun LoginPreview() {
+    LoginScreen(onLoginClick = {})
 }

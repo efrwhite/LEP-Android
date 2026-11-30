@@ -1,5 +1,6 @@
 package com.example.nutritionlep
 
+import android.annotation.SuppressLint
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
@@ -43,7 +44,7 @@ private val muted = Color(0xFF495970)
 
 @Composable
 private fun Label(value: String, size: Int, color: Color = Color.Black, bold: Boolean = false,
-                  center: Boolean = false, modifier: Modifier = Modifier) {
+                  center: Boolean = false, @SuppressLint("ModifierParameter") modifier: Modifier = Modifier) {
     BasicText(value, modifier, style = TextStyle(color = color, fontSize = size.sp,
         lineHeight = (size * 1.18f).sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         textAlign = if (center) TextAlign.Center else TextAlign.Start))
@@ -54,7 +55,6 @@ private fun Modifier.panel(fill: Color, edge: Color, radius: Int): Modifier {
     return clip(shape).background(fill).border(1.dp, edge, shape)
 }
 
-// Outline artwork uses a shared 24-unit coordinate system.
 private enum class Mark(val path: String) {
     Person("M3 21C3 13 21 13 21 21 M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8Z"),
     Breakfast("M3 8H18V14C18 23 3 23 3 14Z M18 9H20C24 9 24 15 18 15 M2 22H20 M7 5L8 2 M11 5L12 2 M15 5L16 2"),
@@ -124,7 +124,7 @@ fun LepHomeScreen(onPhoto: (meal: String?) -> Unit, onHistory: () -> Unit, onPro
                         Glyph(Mark.Camera, Color(0xFF222222), 43)
                     }
                     Spacer(Modifier.height(38.dp))
-                    Label("Take a photo of your\nfood", 19, Color.White, true, true)
+                    Label("Take a photo of your\nfood", 19, Color.White, bold = true, center = true)
                     Label("Tap to start", 15, Color.White)
                 }
                 Spacer(Modifier.height(16.dp))
@@ -146,7 +146,7 @@ fun LepBloodSugarScreen(onSave: (mgDl: Int, timing: String, timestampMillis: Lon
     val options = listOf("Fasting (Before Breakfast)", "Before a meal", "1–2 hrs after a meal", "Bedtime")
     var value by rememberSaveable { mutableStateOf("") }
     var timing by rememberSaveable { mutableStateOf(options[1]) }
-    var timestamp by rememberSaveable { mutableStateOf(System.currentTimeMillis()) }
+    var timestamp by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     val context = LocalContext.current
     val date = Calendar.getInstance().apply { timeInMillis = timestamp }
     val today = android.text.format.DateUtils.isToday(timestamp)
@@ -241,7 +241,7 @@ fun LepProfileScreen(name: String, organization: String, language: String, textS
             Column(Modifier.fillMaxWidth().panel(Color.White, teal, 14)) {
                 rows.forEachIndexed { i, (title, detail, icon) ->
                     if (i > 0) Spacer(Modifier.fillMaxWidth().height(1.dp).background(teal))
-                    Row(Modifier.fillMaxWidth().clickable { onSetting(LepSetting.values()[i]) }
+                    Row(Modifier.fillMaxWidth().clickable { onSetting(LepSetting.entries[i]) }
                         .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(57.dp).background(mint, RoundedCornerShape(22.dp)), contentAlignment = Alignment.Center) {
                             Glyph(icon, teal, 26)

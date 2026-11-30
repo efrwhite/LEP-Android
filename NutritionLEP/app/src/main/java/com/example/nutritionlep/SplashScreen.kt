@@ -26,21 +26,27 @@ fun SplashScreen(
         modifier = Modifier.fillMaxSize(),
         color = LightMint
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 24.dp, vertical = 70.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Spacer(modifier = Modifier.weight(1f))
+
             Image(
                 painter = painterResource(id = R.drawable.lep_logo),
                 contentDescription = "Nutrition Logo",
                 modifier = Modifier
-                    .size(200.dp)
-                    .offset(x = 25.dp)
-                    .offset(y = (-50).dp)
+                    .fillMaxWidth(0.9f)
+                    .aspectRatio(1.5f)
+                    .offset(y = (-140).dp)
             )
+            Spacer(modifier = Modifier.weight(1f))
         }
     }
 }
+
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 private fun SplashPreview() {

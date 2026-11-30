@@ -1,5 +1,6 @@
 package com.example.nutritionlep
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +20,10 @@ import androidx.navigation.compose.*
 import java.text.DateFormat
 import java.util.Date
 
+data class MealEntry(val mealType: String, val bitmap: Bitmap)
+data class MedicationEntry(val name: String, val bitmap: Bitmap)
+
+@SuppressLint("MutableCollectionMutableState")
 @Composable
 fun LepDemo(initialLanguage: String, onExit: () -> Unit) {
     val nav = rememberNavController()
@@ -27,9 +32,15 @@ fun LepDemo(initialLanguage: String, onExit: () -> Unit) {
     var dialog by rememberSaveable { mutableStateOf("") }
     var meal by rememberSaveable { mutableStateOf("Meal") }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var mealHistory by remember { mutableStateOf(listOf<MealEntry>()) }
+
+    // ADDED: State for medication history
+    var medicationHistory by remember { mutableStateOf(listOf<MedicationEntry>()) }
+
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         if (bitmap != null) {
             photo = bitmap
+            mealHistory = mealHistory + MealEntry(meal, bitmap)
             nav.navigate("photo")
         }
     }
@@ -51,12 +62,15 @@ fun LepDemo(initialLanguage: String, onExit: () -> Unit) {
             }
         }
         composable("history") {
-            DemoPage("History") {
-                Button(onClick = { nav.navigate("log") }) { Text("Add blood sugar reading") }
-                if (entries.isEmpty()) Text("No readings in this demo session.")
-                entries.forEach { Text(it); HorizontalDivider() }
-                TextButton(onClick = { nav.popBackStack() }) { Text("Back to Home") }
-            }
+            HistoryHubScreen(
+                mealHistory = mealHistory,
+                bloodSugarEntries = entries,
+                medicationEntries = medicationHistory,
+                onAddMeal = { nav.popBackStack("home", false) },
+                onAddSugar = { nav.navigate("log") },
+                onSaveMedication = { newName, newBitmap ->
+                    medicationHistory = medicationHistory + MedicationEntry(newName, newBitmap)  }
+            )
         }
         composable("log") {
             LepBloodSugarScreen { reading, timing, time ->

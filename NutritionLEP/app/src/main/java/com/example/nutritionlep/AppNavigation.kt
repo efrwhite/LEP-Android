@@ -30,9 +30,9 @@ fun AppNavigation() {
             SplashScreen(
                 onFinished = {
                     navController.navigate(Routes.LANGUAGE) {
-                    popUpTo(Routes.SPLASH) { inclusive = true }
+                        popUpTo(Routes.SPLASH) { inclusive = true }
+                    }
                 }
-               }
             )
         }
 
@@ -44,7 +44,7 @@ fun AppNavigation() {
         composable(Routes.WELCOME) {
             WelcomeScreen(
                 onRegisterClick = { navController.navigate(Routes.REGISTER) },
-                onLoginClick    = { navController.navigate(Routes.LOGIN) }
+                onLoginClick = { navController.navigate(Routes.LOGIN) }
             )
         }
         composable(Routes.DEMO) {
@@ -58,7 +58,13 @@ fun AppNavigation() {
             })
         }
         composable(Routes.REGISTER) {
-            RegisterScreen()
+            RegisterScreen(
+                onRegisterSuccess = {
+                    navController.navigate(Routes.LOGIN) {
+                        popUpTo(Routes.REGISTER) { inclusive = true }
+                    }
+                }
+            )
         }
     }
 }

@@ -39,7 +39,8 @@ private enum class ScanResult {
 @Composable
 fun MedicationHistoryScreen(
     medicationEntries: List<MedicationEntry>,
-    onSave: (String, Bitmap) -> Unit
+    onSave: (String, Bitmap) -> Unit,
+    onBack: () -> Unit
 ) {
     var isScanning by remember { mutableStateOf(false) }
     var isMedication by remember { mutableStateOf(true) }
@@ -106,9 +107,22 @@ fun MedicationHistoryScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 24.dp), // Add bottom padding for scrolling room
+            .padding(bottom = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        BackButton(onClick = onBack)
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = "Medicine History",
+            fontSize = 28.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color.Black,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp)
+        )
+
         val pillColor = when {
             isScanning -> Color.Gray
             scanResult == ScanResult.SUCCESS -> DarkGreen
@@ -253,7 +267,6 @@ fun MedicationHistoryScreen(
 
         Spacer(Modifier.height(24.dp))
 
-        // Saved Medications List
         if (medicationEntries.isNotEmpty()) {
             Text(
                 "Saved Medications",

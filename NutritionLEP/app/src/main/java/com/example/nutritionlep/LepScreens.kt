@@ -3,7 +3,11 @@ package com.example.nutritionlep
 import android.annotation.SuppressLint
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.net.Uri
 import android.text.format.DateFormat
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
@@ -13,6 +17,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -20,9 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
@@ -31,6 +40,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.*
+import coil.compose.AsyncImage
+import java.io.File
 import java.util.Calendar
 
 private val mint = Color(0xFFE8F5EE)
@@ -55,6 +66,25 @@ private fun Modifier.panel(fill: Color, edge: Color, radius: Int): Modifier {
     return clip(shape).background(fill).border(1.dp, edge, shape)
 }
 
+@Composable
+fun BackButton(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Filled.ArrowBack,
+            contentDescription = "Back",
+            tint = teal
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = "Back", fontSize = 16.sp, color = teal, fontWeight = FontWeight.Medium)
+    }
+}
+
 private enum class Mark(val path: String) {
     Person("M3 21C3 13 21 13 21 21 M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8Z"),
     Breakfast("M3 8H18V14C18 23 3 23 3 14Z M18 9H20C24 9 24 15 18 15 M2 22H20 M7 5L8 2 M11 5L12 2 M15 5L16 2"),
@@ -68,7 +98,9 @@ private enum class Mark(val path: String) {
     Lines("M2 5H22 M2 10H22 M2 15H22 M2 20H22"),
     Bell("M2 19H22L20 15V11C20 0 4 0 4 11V15Z M8 22Q12 25 16 22"),
     Lock("M4 10H20V23H4Z M7 10V7A5 5 0 0 1 17 7V10 M14 16A2 2 0 1 1 10 16A2 2 0 1 1 14 16Z"),
-    Share("M15 3H3V22H21V13 M4 20L12 12L20 20 M19 10V2 M15 6L19 2L23 6")
+    Share("M15 3H3V22H21V13 M4 20L12 12L20 20 M19 10V2 M15 6L19 2L23 6"),
+    Pill("M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"),
+    Drop("M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z")
 }
 
 @Composable
@@ -84,9 +116,17 @@ private fun Glyph(mark: Mark, color: Color, size: Int) {
 }
 
 @Composable
-fun LepHomeScreen(onPhoto: (meal: String?) -> Unit, onHistory: () -> Unit, onProfile: () -> Unit,
-                  onLanguage: () -> Unit, languageCode: String = "EN") {
+fun LepHomeScreen(
+    onPhoto: (meal: String?) -> Unit,
+    onHistory: () -> Unit,
+    onMedication: () -> Unit,
+    onSugar: () -> Unit,
+    onProfile: () -> Unit,
+    onLanguage: () -> Unit,
+    languageCode: String = "EN"
+) {
     var meal by rememberSaveable { mutableStateOf<String?>(null) }
+
     Column(Modifier.fillMaxSize().background(mint).systemBarsPadding()) {
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
             val homeHeight = maxHeight
@@ -130,11 +170,30 @@ fun LepHomeScreen(onPhoto: (meal: String?) -> Unit, onHistory: () -> Unit, onPro
                 Spacer(Modifier.height(16.dp))
             }
         }
+
         Row(Modifier.fillMaxWidth().background(Color.White).padding(vertical = 8.dp)) {
-            for ((name, icon) in listOf("Home" to Mark.Home, "History" to Mark.History, "Profile" to Mark.Profile)) {
-                Column(Modifier.weight(1f).clickable { when (name) { "History" -> onHistory(); "Profile" -> onProfile(); else -> Unit } },
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Glyph(icon, teal, 30); Spacer(Modifier.height(4.dp)); Label(name, 15)
+            for ((name, icon) in listOf(
+                "Home" to Mark.Home,
+                "History" to Mark.History,
+                "Medicine" to Mark.Pill,
+                "Blood Sugar" to Mark.Drop,
+                "Profile" to Mark.Profile
+            )) {
+                Column(
+                    Modifier.weight(1f).clickable {
+                        when (name) {
+                            "History" -> onHistory()
+                            "Medicine" -> onMedication()
+                            "Blood Sugar" -> onSugar()
+                            "Profile" -> onProfile()
+                            else -> Unit
+                        }
+                    },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Glyph(icon, teal, 30)
+                    Spacer(Modifier.height(4.dp))
+                    Label(name, 10, center = true)
                 }
             }
         }
@@ -142,7 +201,7 @@ fun LepHomeScreen(onPhoto: (meal: String?) -> Unit, onHistory: () -> Unit, onPro
 }
 
 @Composable
-fun LepBloodSugarScreen(onSave: (mgDl: Int, timing: String, timestampMillis: Long) -> Unit) {
+fun LepBloodSugarScreen(onSave: (mgDl: Int, timing: String, timestampMillis: Long) -> Unit, onBack: () -> Unit) {
     val options = listOf("Fasting (Before Breakfast)", "Before a meal", "1–2 hrs after a meal", "Bedtime")
     var value by rememberSaveable { mutableStateOf("") }
     var timing by rememberSaveable { mutableStateOf(options[1]) }
@@ -152,8 +211,13 @@ fun LepBloodSugarScreen(onSave: (mgDl: Int, timing: String, timestampMillis: Lon
     val today = android.text.format.DateUtils.isToday(timestamp)
     val dateText = if (today) "Today" else DateFormat.getDateFormat(context).format(date.time)
     val reading = value.toIntOrNull()?.takeIf { it > 0 }
+
     Column(Modifier.fillMaxSize().background(mint).systemBarsPadding().verticalScroll(rememberScrollState())
         .padding(horizontal = 26.dp, vertical = 32.dp)) {
+
+        BackButton(onClick = onBack)
+        Spacer(Modifier.height(16.dp))
+
         Label("Blood Sugar Log", 23, bold = true)
         Label("OPTIONAL", 13, ink, center = true, modifier = Modifier.panel(Color.White, teal, 20)
             .padding(horizontal = 20.dp, vertical = 3.dp))
@@ -209,21 +273,127 @@ fun LepBloodSugarScreen(onSave: (mgDl: Int, timing: String, timestampMillis: Lon
 enum class LepSetting { Language, TextSize, Reminders, Privacy }
 
 @Composable
-fun LepProfileScreen(name: String, organization: String, language: String, textSize: String, reminders: String,
-                     onEdit: () -> Unit, onShare: () -> Unit, onSetting: (LepSetting) -> Unit, onSignOut: () -> Unit) {
+fun LepProfileScreen(
+    user: User?,
+    onUpdateUser: (User) -> Unit,
+    onShare: () -> Unit,
+    onSetting: (LepSetting) -> Unit,
+    onSignOut: () -> Unit,
+    onBack: () -> Unit
+) {
+    var showEditDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    var editFirstName by remember { mutableStateOf("") }
+    var editLastName by remember { mutableStateOf("") }
+    var editEmail by remember { mutableStateOf("") }
+    var editPhone by remember { mutableStateOf("") }
+    var editPassword by remember { mutableStateOf("") }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        if (uri != null && user != null) {
+            val savedFile = ImageStorageHelper.saveImageToInternalStorage(context, uri)
+            if (savedFile != null) {
+                onUpdateUser(user.copy(profileImageUri = savedFile.absolutePath))
+            }
+        }
+    }
+
+    if (user != null && showEditDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditDialog = false },
+            title = { Text("Edit Profile", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    OutlinedTextField(
+                        value = editFirstName, onValueChange = { editFirstName = it },
+                        label = { Text("First Name") }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    )
+                    OutlinedTextField(
+                        value = editLastName, onValueChange = { editLastName = it },
+                        label = { Text("Last Name") }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    )
+                    OutlinedTextField(
+                        value = editEmail, onValueChange = { editEmail = it },
+                        label = { Text("Email") }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    )
+                    OutlinedTextField(
+                        value = editPhone, onValueChange = { editPhone = it },
+                        label = { Text("Phone Number") }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    )
+                    OutlinedTextField(
+                        value = editPassword, onValueChange = { editPassword = it },
+                        label = { Text("Password") }, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val updatedUser = user.copy(
+                        firstName = editFirstName,
+                        lastName = editLastName,
+                        email = editEmail,
+                        phone = editPhone,
+                        password = editPassword
+                    )
+                    onUpdateUser(updatedUser)
+                    showEditDialog = false
+                }) {
+                    Text("Save")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize().background(mint).systemBarsPadding()) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
             .padding(horizontal = 24.dp, vertical = 22.dp)) {
+
+            BackButton(onClick = onBack)
+            Spacer(Modifier.height(16.dp))
+
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(88.dp).panel(Color(0xFFE2E8EF), green, 48), contentAlignment = Alignment.Center) {
-                    Glyph(Mark.Person, Color.Black, 32)
+                Box(
+                    Modifier.size(88.dp).panel(Color(0xFFE2E8EF), green, 48).clickable {
+                        imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (user?.profileImageUri != null) {
+                        AsyncImage(
+                            model = File(user.profileImageUri),
+                            contentDescription = "Profile Picture",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        )
+                    } else {
+                        Glyph(Mark.Person, Color.Black, 32)
+                    }
                 }
                 Spacer(Modifier.width(20.dp))
                 Column {
-                    Label(name, 19, bold = true); Label(organization, 13)
+                    val displayName = if (user != null) "${user.firstName} ${user.lastName}" else "Loading..."
+                    Label(displayName, 19, bold = true)
+
                     Spacer(Modifier.height(5.dp))
                     Label("Edit Profile", 13, Color.White, true, modifier = Modifier.background(orange)
-                        .clickable(onClick = onEdit).padding(horizontal = 14.dp, vertical = 8.dp))
+                        .clickable {
+                            if (user != null) {
+                                editFirstName = user.firstName
+                                editLastName = user.lastName
+                                editEmail = user.email
+                                editPhone = user.phone
+                                editPassword = user.password
+                                showEditDialog = true
+                            }
+                        }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
             Spacer(Modifier.height(34.dp))
@@ -236,8 +406,8 @@ fun LepProfileScreen(name: String, organization: String, language: String, textS
                 Column { Label("Share log with the Clinic", 22); Spacer(Modifier.height(3.dp)); Label("Send photo to the doctor", 12) }
             }
             Spacer(Modifier.height(38.dp)); Label("SETTINGS", 15, muted); Spacer(Modifier.height(5.dp))
-            val rows = listOf(Triple("Language", language, Mark.Globe), Triple("Text Size", textSize, Mark.Lines),
-                Triple("Reminders", reminders, Mark.Bell), Triple("Privacy & what we share", "", Mark.Lock))
+            val rows = listOf(Triple("Language", "English", Mark.Globe), Triple("Text Size", "Large", Mark.Lines),
+                Triple("Reminders", "3 times a day", Mark.Bell), Triple("Privacy & what we share", "", Mark.Lock))
             Column(Modifier.fillMaxWidth().panel(Color.White, teal, 14)) {
                 rows.forEachIndexed { i, (title, detail, icon) ->
                     if (i > 0) Spacer(Modifier.fillMaxWidth().height(1.dp).background(teal))
@@ -259,12 +429,19 @@ fun LepProfileScreen(name: String, organization: String, language: String, textS
 }
 
 @Preview(name = "Home", widthDp = 390, heightDp = 844, showBackground = true)
-@Composable private fun PreviewLepHome() { LepHomeScreen({}, {}, {}, {}) }
+@Composable private fun PreviewLepHome() { LepHomeScreen({}, {}, {}, {}, {}, {}) }
 
 @Preview(name = "Blood Sugar Log", widthDp = 390, heightDp = 844, showBackground = true)
-@Composable private fun PreviewLepLog() { LepBloodSugarScreen { _, _, _ -> } }
+@Composable private fun PreviewLepLog() { LepBloodSugarScreen({ _, _, _ -> }, {}) }
 
 @Preview(name = "Profile", widthDp = 390, heightDp = 844, showBackground = true)
 @Composable private fun PreviewLepProfile() {
-    LepProfileScreen("Your Name", "VCU School of Business", "English", "Large", "3 times a day", {}, {}, {}, {})
+    LepProfileScreen(
+        user = null,
+        onUpdateUser = {},
+        onShare = {},
+        onSetting = {},
+        onSignOut = {},
+        onBack = {}
+    )
 }

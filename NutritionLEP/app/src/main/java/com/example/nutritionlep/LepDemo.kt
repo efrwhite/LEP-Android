@@ -15,8 +15,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.*
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -25,16 +27,26 @@ data class MedicationEntry(val name: String, val bitmap: Bitmap)
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
-fun LepDemo(initialLanguage: String, onExit: () -> Unit) {
+fun LepDemo(initialLanguage: String, currentUser: User?, onExit: () -> Unit) {
     val nav = rememberNavController()
+    val context = LocalContext.current
+    val db = AppDatabase.getDatabase(context)
+    val scope = rememberCoroutineScope()
+
     var entries by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
-    var name by rememberSaveable { mutableStateOf("Anush Pradhan") }
+
+    // State for the User
+    var user by remember { mutableStateOf(currentUser) }
+    if (user == null) {
+        LaunchedEffect(Unit) {
+            user = db.userDao().getFirstUser()
+        }
+    }
+
     var dialog by rememberSaveable { mutableStateOf("") }
     var meal by rememberSaveable { mutableStateOf("Meal") }
     var photo by remember { mutableStateOf<Bitmap?>(null) }
     var mealHistory by remember { mutableStateOf(listOf<MealEntry>()) }
-
-    // ADDED: State for medication history
     var medicationHistory by remember { mutableStateOf(listOf<MedicationEntry>()) }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
@@ -44,16 +56,25 @@ fun LepDemo(initialLanguage: String, onExit: () -> Unit) {
             nav.navigate("photo")
         }
     }
+
     NavHost(nav, startDestination = "home") {
         composable("home") {
-            LepHomeScreen(onPhoto = { selected ->
-                meal = selected ?: "Meal"
-                try { camera.launch(null) } catch (_: ActivityNotFoundException) { dialog = "Camera unavailable" }
-            }, onHistory = { nav.navigate("history") }, onProfile = { nav.navigate("profile") },
-                onLanguage = { dialog = "Language" }, languageCode = when (initialLanguage) {
+            LepHomeScreen(
+                onPhoto = { selected ->
+                    meal = selected ?: "Meal"
+                    try { camera.launch(null) } catch (_: ActivityNotFoundException) { dialog = "Camera unavailable" }
+                },
+                onHistory = { nav.navigate("history") },
+                onMedication = { nav.navigate("medication") },
+                onSugar = { nav.navigate("sugar") },
+                onProfile = { nav.navigate("profile") },
+                onLanguage = { dialog = "Language" },
+                languageCode = when (initialLanguage) {
                     "Español" -> "ES"; "한국인" -> "KO"; "Français" -> "FR"; "Deutsch" -> "DE"; else -> "EN"
-                })
+                }
+            )
         }
+
         composable("photo") {
             DemoPage(meal) {
                 photo?.let { Image(it.asImageBitmap(), "Food photo preview", Modifier.fillMaxWidth().height(240.dp)) }
@@ -61,41 +82,78 @@ fun LepDemo(initialLanguage: String, onExit: () -> Unit) {
                 TextButton(onClick = { nav.popBackStack("home", false) }) { Text("Done") }
             }
         }
+
         composable("history") {
             HistoryHubScreen(
                 mealHistory = mealHistory,
-                bloodSugarEntries = entries,
-                medicationEntries = medicationHistory,
                 onAddMeal = { nav.popBackStack("home", false) },
-                onAddSugar = { nav.navigate("log") },
-                onSaveMedication = { newName, newBitmap ->
-                    medicationHistory = medicationHistory + MedicationEntry(newName, newBitmap)  }
+                onBack = { nav.popBackStack("home", false) }
             )
         }
-        composable("log") {
-            LepBloodSugarScreen { reading, timing, time ->
-                val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(time))
-                entries = ArrayList(listOf("$reading mg/dL · $timing\n$date") + entries)
-                nav.navigate("history") { popUpTo("home"); launchSingleTop = true }
+
+        composable("medication") {
+            Column(Modifier.fillMaxSize().padding(16.dp)) {
+                MedicationHistoryScreen(
+                    medicationEntries = medicationHistory,
+                    onSave = { newName, newBitmap ->
+                        medicationHistory = medicationHistory + MedicationEntry(newName, newBitmap)
+                    },
+                    onBack = { nav.popBackStack("home", false) }
+                )
             }
         }
+
+        composable("sugar") {
+            Column(Modifier.fillMaxSize().padding(16.dp)) {
+                LepBloodSugarScreen(
+                    onSave = { reading, timing, time ->
+                        val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(time))
+                        entries = ArrayList(listOf("$reading mg/dL · $timing\n$date") + entries)
+                        nav.navigate("home")
+                    },
+                    onBack = { nav.popBackStack("home", false) }
+                )
+            }
+        }
+
+        composable("log") {
+            LepBloodSugarScreen(
+                onSave = { reading, timing, time ->
+                    val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(time))
+                    entries = ArrayList(listOf("$reading mg/dL · $timing\n$date") + entries)
+                    nav.navigate("history") { popUpTo("home"); launchSingleTop = true }
+                },
+                onBack = { nav.popBackStack("home", false) }
+            )
+        }
+
         composable("profile") {
-            LepProfileScreen(name, "VCU School of Business", initialLanguage, "Large", "3 times a day",
-                onEdit = { dialog = "Edit Profile" }, onShare = { dialog = "Share log with the Clinic" },
-                onSetting = { dialog = when (it) {
-                    LepSetting.Privacy -> "Privacy & what we share"
-                    LepSetting.TextSize -> "Text Size"
-                    LepSetting.Reminders -> "Reminders"
-                    LepSetting.Language -> "Language"
-                } }, onSignOut = onExit)
+            LepProfileScreen(
+                user = user,
+                onUpdateUser = { updatedUser ->
+                    scope.launch {
+                        db.userDao().updateUser(updatedUser)
+                        user = updatedUser
+                    }
+                },
+                onShare = { dialog = "Share log with the Clinic" },
+                onSetting = { setting ->
+                    dialog = when (setting) {
+                        LepSetting.Privacy -> "Privacy & what we share"
+                        LepSetting.TextSize -> "Text Size"
+                        LepSetting.Reminders -> "Reminders"
+                        LepSetting.Language -> "Language"
+                    }
+                },
+                onSignOut = onExit,
+                onBack = { nav.popBackStack("home", false) }
+            )
         }
     }
-    if (dialog.isNotEmpty()) {
-        var draft by rememberSaveable(dialog) { mutableStateOf(name) }
+
+    if (dialog.isNotEmpty() && dialog != "Edit Profile") {
         AlertDialog(onDismissRequest = { dialog = "" }, title = { Text(dialog) }, text = {
-            if (dialog == "Edit Profile") {
-                OutlinedTextField(draft, { draft = it }, label = { Text("Display name") }, singleLine = true)
-            } else Text(when (dialog) {
+            Text(when (dialog) {
                 "Camera unavailable" -> "This device has no camera app available."
                 "Share log with the Clinic" -> "Clinic sharing is unavailable in the demo."
                 "Privacy & what we share" -> "Demo readings stay in this session. Signing out clears them."
@@ -104,10 +162,7 @@ fun LepDemo(initialLanguage: String, onExit: () -> Unit) {
                 else -> "The profile shows a sample schedule. Demo reminders are off."
             })
         }, confirmButton = {
-            TextButton(enabled = dialog != "Edit Profile" || draft.isNotBlank(), onClick = {
-                if (dialog == "Edit Profile") name = draft.trim()
-                dialog = ""
-            }) { Text(if (dialog == "Edit Profile") "Save" else "OK") }
+            TextButton(onClick = { dialog = "" }) { Text("OK") }
         })
     }
 }

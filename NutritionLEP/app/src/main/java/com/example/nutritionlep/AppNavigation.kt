@@ -12,7 +12,7 @@ object Routes {
     const val LANGUAGE = "language"
     const val WELCOME  = "welcome"
     const val LOGIN    = "login"
-    const val DEMO = "demo"
+    const val DEMO     = "demo"
     const val REGISTER = "register"
 }
 
@@ -21,6 +21,8 @@ fun AppNavigation() {
     val navController = rememberNavController()
 
     var language by rememberSaveable { mutableStateOf("English") }
+
+    var loggedInUser by remember { mutableStateOf<User?>(null) }
 
     NavHost(
         navController = navController,
@@ -41,22 +43,34 @@ fun AppNavigation() {
                 onLanguageSelected = { language = it; navController.navigate(Routes.WELCOME) }
             )
         }
+
         composable(Routes.WELCOME) {
             WelcomeScreen(
                 onRegisterClick = { navController.navigate(Routes.REGISTER) },
                 onLoginClick = { navController.navigate(Routes.LOGIN) }
             )
         }
+
         composable(Routes.DEMO) {
-            LepDemo(language) { navController.popBackStack() }
+            LepDemo(
+                initialLanguage = language,
+                currentUser = loggedInUser,
+                onExit = {
+                    loggedInUser = null
+                    navController.popBackStack()
+                }
+            )
         }
+
         composable(Routes.LOGIN) {
-            LoginScreen(onLoginClick = {
+            LoginScreen(onLoginClick = { user ->
+                loggedInUser = user
                 navController.navigate(Routes.DEMO) {
                     popUpTo(Routes.LOGIN) { inclusive = true }
                 }
             })
         }
+
         composable(Routes.REGISTER) {
             RegisterScreen(
                 onRegisterSuccess = {

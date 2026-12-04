@@ -25,7 +25,7 @@ import com.example.nutritionlep.ui.theme.*
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginScreen(onLoginClick: () -> Unit) {
+fun LoginScreen(onLoginClick: (User) -> Unit) {
     val context = LocalContext.current
     val db = AppDatabase.getDatabase(context)
     val scope = rememberCoroutineScope()
@@ -82,7 +82,7 @@ fun LoginScreen(onLoginClick: () -> Unit) {
                         if (user != null) {
                             loginError = ""
                             isLoading = false
-                            onLoginClick()
+                            onLoginClick(user)
                         } else {
                             loginError = "Invalid email or password."
                             isLoading = false
@@ -136,5 +136,5 @@ fun SocialButton(iconRes: Int, text: String) {
 @androidx.compose.ui.tooling.preview.Preview(showBackground = true)
 @Composable
 private fun LoginPreview() {
-    LoginScreen(onLoginClick = {})
+    LoginScreen(onLoginClick = { _ -> })
 }

@@ -109,7 +109,7 @@ fun RegisterScreen(onRegisterSuccess: () -> Unit) {
                             errorMessage = "An account with this email already exists."
                             isLoading = false
                         } else {
-                            db.userDao().insertUser(User(firstName = firstName, lastName = lastName, email = email, password = password))
+                            db.userDao().insertUser(User(firstName = firstName, lastName = lastName, email = email, password = password, phone = phone))
                             isLoading = false
                             onRegisterSuccess()
                         }
